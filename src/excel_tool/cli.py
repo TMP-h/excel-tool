@@ -1,8 +1,16 @@
+"""
+命令行入口 — 解析用户输入的命令并分发给 merge 或 search 模块。
+
+支持两种启动方式：
+  - python -m excel_tool        (作为模块运行)
+  - excel-tool                   (安装后作为命令运行)
+  - PyInstaller 打包后的单文件   (独立可执行文件)
+"""
 import argparse
 import sys
 import os
 
-# Support both running as module and PyInstaller standalone
+# 兼容 PyInstaller 打包后的运行环境（打包后没有父包，无法使用相对导入）
 try:
     from . import merge, search
 except ImportError:
@@ -12,6 +20,7 @@ except ImportError:
 
 
 def main():
+    # 主解析器，定义两个子命令: merge / search
     parser = argparse.ArgumentParser(
         description="Excel 文件合并与查询工具",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -35,8 +44,9 @@ def main():
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    # merge subcommand
+    # ---------- merge 子命令 ----------
     merge_p = sub.add_parser("merge", help="合并多个 Excel 文件")
+    # 互斥参数: 只能选 -i(目录) 或 -f(文件列表)
     group = merge_p.add_mutually_exclusive_group(required=True)
     group.add_argument("-i", "--input-dir", help="输入目录（合并目录下所有 Excel）")
     group.add_argument("-f", "--files", nargs="+", help="指定要合并的文件列表")
@@ -44,7 +54,7 @@ def main():
     merge_p.add_argument("--recursive", action="store_true", help="递归搜索子目录")
     merge_p.add_argument("--pattern", default="*.xls*", help="文件匹配模式 (默认: *.xls*)")
 
-    # search subcommand
+    # ---------- search 子命令 ----------
     search_p = sub.add_parser("search", help="在 Excel 文件中搜索数据")
     search_p.add_argument("-f", "--file", required=True, help="要搜索的 Excel 文件")
     search_p.add_argument("-s", "--sheet", default=0, help="工作表名称或索引 (默认: 0 第一个)")
@@ -56,6 +66,7 @@ def main():
 
     args = parser.parse_args()
 
+    # ---------- 路由分发 ----------
     if args.command == "merge":
         if args.input_dir:
             merge.merge_by_directory(args.input_dir, args.output, args.pattern, args.recursive)
@@ -63,6 +74,7 @@ def main():
             merge.merge_by_filelist(args.files, args.output)
 
     elif args.command == "search":
+        # 两种搜索方式: 表达式查询 (-q) 或 列值查询 (-c + -v)
         if args.query:
             result = search.search_by_query(args.file, args.query, args.sheet)
         elif args.column and args.value:

@@ -1,0 +1,27 @@
+FROM almalinux:8
+
+RUN rm -f /etc/yum.repos.d/*.repo && \
+    printf '[baseos]\nname=AlmaLinux $releasever - BaseOS\nbaseurl=https://mirrors.aliyun.com/almalinux/$releasever/BaseOS/$basearch/os/\nenabled=1\ngpgcheck=0\n\n' > /etc/yum.repos.d/almalinux.repo && \
+    printf '[appstream]\nname=AlmaLinux $releasever - AppStream\nbaseurl=https://mirrors.aliyun.com/almalinux/$releasever/AppStream/$basearch/os/\nenabled=1\ngpgcheck=0\n\n' >> /etc/yum.repos.d/almalinux.repo && \
+    printf '[powertools]\nname=AlmaLinux $releasever - PowerTools\nbaseurl=https://mirrors.aliyun.com/almalinux/$releasever/PowerTools/$basearch/os/\nenabled=1\ngpgcheck=0\n' >> /etc/yum.repos.d/almalinux.repo && \
+    dnf install -y python38 python38-pip python38-devel gcc && \
+    dnf clean all
+
+RUN python3.8 -m pip install -i https://mirrors.aliyun.com/pypi/simple/ --trusted-host mirrors.aliyun.com --upgrade pip setuptools wheel && \
+    python3.8 -m pip install -i https://mirrors.aliyun.com/pypi/simple/ --trusted-host mirrors.aliyun.com pyinstaller pandas openpyxl
+
+WORKDIR /build
+COPY . .
+
+RUN python3.8 -m pip install . && \
+    python3.8 -m PyInstaller \
+        --onefile \
+        --name excel-tool \
+        --distpath /build/dist \
+        --workpath /build/build \
+        --specpath /build \
+        --hidden-import pandas \
+        --hidden-import openpyxl \
+        src/excel_tool/cli.py
+
+CMD cp /build/dist/excel-tool /output/excel-tool
